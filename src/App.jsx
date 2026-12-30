@@ -29,7 +29,11 @@ export default function App() {
   const [category, setCategory] = useState('All')
   const [sort, setSort] = useState('featured')
   const [selectedId, setSelectedId] = useState(null)
-  const [theme, setTheme] = useState('dark')
+  const [themeMode, setThemeMode] = useState(() => {
+    try { return localStorage.getItem('xyzapk-theme') || 'system' } catch { return 'system' }
+  })
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const theme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode
   const [showBell, setShowBell] = useState(false)
   const [toast, setToast] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
@@ -37,11 +41,21 @@ export default function App() {
   const [sending, setSending] = useState(false)
 
   useEffect(() => { localStorage.setItem('xyzapk-library', JSON.stringify(library)) }, [library])
+
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(''), 5000)
     return () => clearTimeout(t)
   }, [toast])
+
+  useEffect(() => {
+    try { localStorage.setItem('xyzapk-theme', themeMode) } catch {}
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = e => setSystemDark(e.matches)
+    setSystemDark(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [themeMode])
 
   useEffect(() => {
     if (!supabase) return
@@ -67,6 +81,9 @@ export default function App() {
   const categories = ['All', ...new Set(apps.map(a => a.category))]
   const selected = apps.find(a => a.id === selectedId)
   const updates = apps.filter(a => library[a.id] && a.versionCode > library[a.id])
+  const featuredApps = apps.slice(0, 6)
+  const gameApps = apps.filter(a => a.category === 'Games')
+  const isFiltering = query.trim() !== '' || category !== 'All'
 
   const visibleApps = useMemo(() => {
     const list = apps.filter(a => {
@@ -123,18 +140,82 @@ export default function App() {
     }
   }
 
+  function scrollToId(id) {
+    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
+
+  function goHome() {
+    setView('discover')
+    setSelectedId(null)
+    setCategory('All')
+    setQuery('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function goApps() {
+    setView('discover')
+    setSelectedId(null)
+    setCategory('All')
+    setQuery('')
+    scrollToId('latest-apps')
+  }
+
+  function goGames() {
+    setView('discover')
+    setSelectedId(null)
+    setCategory('Games')
+    setQuery('')
+    scrollToId('latest-apps')
+  }
+
+  function goBrowse() {
+    setView('discover')
+    setSelectedId(null)
+    setCategory('All')
+    scrollToId('browse')
+  }
+
   return (
     <div className="app" data-theme={theme}>
       <header>
-        <button className="logo" onClick={() => { setView('discover'); setSelectedId(null) }}><span>X</span>{storeName}</button>
-        <div className="search"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search apps and games" /></div>
+        <button className="logo" onClick={goHome}><span>X</span>{storeName}</button>
+        <div className="search">
+          <input
+            value={query}
+            onChange={e => { setQuery(e.target.value); setView('discover'); setSelectedId(null) }}
+            placeholder="Search apps and games"
+          />
+        </div>
         <nav>
-          <button className={view === 'discover' ? 'active' : ''} onClick={() => { setView('discover'); setSelectedId(null) }}>Discover</button>
-          <button className={view === 'library' ? 'active' : ''} onClick={() => { setView('library'); setSelectedId(null) }}>My Library {updates.length > 0 && <b className="badge">{updates.length}</b>}</button>
-          <button className="iconBtn" onClick={() => setShowBell(!showBell)} aria-label="Notifications">🔔{updates.length > 0 && <b className="badge">{updates.length}</b>}</button>
-          <button className="iconBtn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Theme">{theme === 'dark' ? '☀️' : '🌙'}</button>
+          <button className={view === 'discover' && category === 'All' && !selected ? 'active' : ''} onClick={goHome}>Home</button>
+          <button onClick={goApps}>Apps</button>
+          <button className={view === 'discover' && category === 'Games' && !selected ? 'active' : ''} onClick={goGames}>Games</button>
+          <button onClick={goBrowse}>Browse</button>
+          <button className={view === 'library' ? 'active' : ''} onClick={() => { setView('library'); setSelectedId(null) }}>
+            My Library {updates.length > 0 && <b className="badge">{updates.length}</b>}
+          </button>
+          <button className="iconBtn" onClick={() => setShowBell(!showBell)} aria-label="Notifications">
+            🔔{updates.length > 0 && <b className="badge">{updates.length}</b>}
+          </button>
+          <select className="themeSelect" value={themeMode} onChange={e => setThemeMode(e.target.value)} aria-label="Theme">
+            <option value="system">System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
         </nav>
-        {showBell && <div className="bellPanel"><h3>Notifications</h3>{updates.length === 0 ? <p>No updates waiting. When an app in your library gets a newer version, it appears here.</p> : updates.map(a => <button key={a.id} onClick={() => { setSelectedId(a.id); setShowBell(false) }}><b>{a.name} update available</b><span>Version {a.version} is ready. {a.whatsNew}</span></button>)}</div>}
+        {showBell && (
+          <div className="bellPanel">
+            <h3>Notifications</h3>
+            {updates.length === 0 ? (
+              <p>No updates waiting. When an app in your library gets a newer version, it appears here.</p>
+            ) : updates.map(a => (
+              <button key={a.id} onClick={() => { setSelectedId(a.id); setShowBell(false) }}>
+                <b>{a.name} update available</b>
+                <span>Version {a.version} is ready. {a.whatsNew}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {toast && <div className="toast">{toast}</div>}
@@ -150,9 +231,18 @@ export default function App() {
               <h1>{selected.name}</h1>
               <p className="muted">{selected.developer} · {selected.category}</p>
               <p>{selected.tagline}</p>
-              <div className="stats"><span>{selected.downloads} downloads</span>{selected.appType === 'web' ? <span>Web app</span> : <span>{selected.sizeMB} MB</span>}<span>v{selected.version}</span>{selected.premium && <span className="premium">PREMIUM · ALL FEATURES</span>}</div>
+              <div className="stats">
+                <span>{selected.downloads} downloads</span>
+                {selected.appType === 'web' ? <span>Web app</span> : <span>{selected.sizeMB} MB</span>}
+                <span>v{selected.version}</span>
+                {selected.premium && <span className="premium">PREMIUM · ALL FEATURES</span>}
+              </div>
               <button className="primary big" onClick={() => install(selected)}>{installLabel(selected)}</button>
-              <p className="muted small">{selected.appType === 'web' ? 'This app opens in Chrome. Tap the Chrome menu, then Install app or Add to Home screen.' : 'After download, tap the APK file and confirm in Android Package Installer.'}</p>
+              <p className="muted small">
+                {selected.appType === 'web'
+                  ? 'This app opens in Chrome. Tap the Chrome menu, then Install app or Add to Home screen.'
+                  : 'After download, tap the APK file and confirm in Android Package Installer.'}
+              </p>
             </div>
           </section>
 
@@ -180,21 +270,141 @@ export default function App() {
           <h1>My Library</h1>
           <p className="muted">Apps you downloaded through {storeName} on this device, with the version you got.</p>
           {apps.filter(a => library[a.id]).length === 0 && <section className="panel">Nothing here yet. Install an app and it will appear here.</section>}
-          <div className="grid">{apps.filter(a => library[a.id]).map(a => <AppCard key={a.id} app={a} label={installLabel(a)} onOpen={() => setSelectedId(a.id)} onInstall={() => install(a)} extra={a.appType === 'web' ? 'Web app · v' + a.version : (a.versionCode > library[a.id] ? 'Update available: v' + a.version : 'Up to date: v' + a.version)} />)}</div>
+          <div className="grid">
+            {apps.filter(a => library[a.id]).map(a => (
+              <AppCard
+                key={a.id}
+                app={a}
+                label={installLabel(a)}
+                onOpen={() => setSelectedId(a.id)}
+                onInstall={() => install(a)}
+                extra={a.appType === 'web' ? 'Web app · v' + a.version : (a.versionCode > library[a.id] ? 'Update available: v' + a.version : 'Up to date: v' + a.version)}
+              />
+            ))}
+          </div>
         </main>
       ) : (
         <main>
-          <section className="hero"><img src="/icons/hero.webp" alt="" /><div><p className="premium">PREMIUM · ALL FEATURES UNLOCKED</p><h1>Apps worth installing.</h1><p>Search, install APKs through Package Installer, or install web apps directly from Chrome.</p></div></section>
-          {updates.length > 0 && <section className="updateBanner">🔔 {updates.length} update{updates.length > 1 ? 's' : ''} available in your library: {updates.map(a => a.name + ' v' + a.version).join(', ')}</section>}
-          <div className="toolbar">
-            <div className="chips">{categories.map(c => <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}</div>
-            <select value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="name">Name A-Z</option><option value="size">Smallest size</option></select>
+          {updates.length > 0 && (
+            <section className="updateBanner">
+              🔔 {updates.length} update{updates.length > 1 ? 's' : ''} available in your library: {updates.map(a => a.name + ' v' + a.version).join(', ')}
+            </section>
+          )}
+
+          {!isFiltering && featuredApps.length > 0 && (
+            <section className="featuredSection">
+              <div className="sectionHead">
+                <div>
+                  <h2>Indispensable on your phone</h2>
+                  <p>Premium picks from {storeName}, ready to install.</p>
+                </div>
+                <button className="moreBtn" onClick={goBrowse}>More</button>
+              </div>
+              <div className="featuredRow">
+                {featuredApps.map(a => (
+                  <button key={a.id} className="featuredCard" onClick={() => setSelectedId(a.id)}>
+                    <img src={a.icon} alt="" />
+                    {a.premium && <span className="premium">PREMIUM</span>}
+                    <b>{a.name}</b>
+                    <span>{a.category} · {a.tagline}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {!isFiltering && featuredApps.length === 0 && !loading && (
+            <section className="hero">
+              <img src="/icons/hero.webp" alt="" />
+              <div>
+                <p className="premium">PREMIUM · ALL FEATURES UNLOCKED</p>
+                <h1>Apps worth installing.</h1>
+                <p>Search, install APKs through Package Installer, or install web apps directly from Chrome.</p>
+              </div>
+            </section>
+          )}
+
+          <div className="toolbar" id="browse">
+            <div className="chips">
+              {categories.map(c => (
+                <button key={c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>
+              ))}
+            </div>
+            <select value={sort} onChange={e => setSort(e.target.value)}>
+              <option value="featured">Featured</option>
+              <option value="name">Name A-Z</option>
+              <option value="size">Smallest size</option>
+            </select>
           </div>
-          <h2>{query ? 'Results for "' + query + '"' : 'Available apps'}</h2>
-          {!loading && visibleApps.length === 0 && <section className="panel">No apps here yet. The owner will upload apps soon.</section>}
-          <div className="grid">{visibleApps.map((a, i) => <AppCard key={a.id} app={a} rank={i + 1} label={installLabel(a)} onOpen={() => setSelectedId(a.id)} onInstall={() => install(a)} />)}</div>
+
+          <section className="appGridSection" id="latest-apps">
+            <div className="sectionHead">
+              <div>
+                <h2>
+                  {query
+                    ? 'Results for "' + query + '"'
+                    : category === 'Games'
+                      ? 'Latest Games'
+                      : category !== 'All'
+                        ? category + ' apps'
+                        : 'Latest Apps'}
+                </h2>
+                <p>
+                  {category === 'Games'
+                    ? 'Games available on ' + storeName + '.'
+                    : 'Newest premium apps and Chrome web apps.'}
+                </p>
+              </div>
+              {category !== 'All' && <button className="moreBtn" onClick={goHome}>View all</button>}
+            </div>
+
+            {!loading && visibleApps.length === 0 && (
+              <section className="panel">
+                {category === 'Games'
+                  ? 'No games here yet. The owner will upload games soon.'
+                  : 'No apps here yet. The owner will upload apps soon.'}
+              </section>
+            )}
+
+            <div className="grid">
+              {visibleApps.map((a, i) => (
+                <AppCard
+                  key={a.id}
+                  app={a}
+                  rank={i + 1}
+                  label={installLabel(a)}
+                  onOpen={() => setSelectedId(a.id)}
+                  onInstall={() => install(a)}
+                />
+              ))}
+            </div>
+          </section>
+
+          {!isFiltering && gameApps.length > 0 && (
+            <section className="appGridSection">
+              <div className="sectionHead">
+                <div>
+                  <h2>Latest Games</h2>
+                  <p>Play premium games from {storeName}.</p>
+                </div>
+                <button className="moreBtn" onClick={goGames}>More</button>
+              </div>
+              <div className="grid">
+                {gameApps.map(a => (
+                  <AppCard
+                    key={a.id}
+                    app={a}
+                    label={installLabel(a)}
+                    onOpen={() => setSelectedId(a.id)}
+                    onInstall={() => install(a)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </main>
       )}
+
       <footer>{storeName} · Premium apps, APK and Chrome web app installs, update requests with reference links.</footer>
     </div>
   )
@@ -208,9 +418,10 @@ function AppCard({ app, rank, label, onOpen, onInstall, extra }) {
         <img src={app.icon} alt="" />
         <span>
           <b>{app.name}</b>
+          <small>{app.developer}</small>
           <small>{app.category} · v{app.version}</small>
+          <small className="ratingLine">{app.premium ? '★ Premium' : '★ xyzapk pick'}</small>
           <small>{app.appType === 'web' ? 'Web app' : app.sizeMB + ' MB'} · {app.downloads} downloads</small>
-          {app.premium && <small className="premium">PREMIUM</small>}
           {extra && <small>{extra}</small>}
         </span>
       </button>
