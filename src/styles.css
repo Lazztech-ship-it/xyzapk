@@ -406,3 +406,370 @@ footer { text-align: center; color: var(--muted); padding: 30px 20px; border-top
   .authRow { grid-template-columns: 1fr; }
   .toolbar select { width: 100%; }
 }
+/* xyzapk News, About, Advertiser, Contact, Report, Footer */
+.app {
+  --xyz-card: rgba(255, 255, 255, 0.06);
+  --xyz-border: rgba(255, 255, 255, 0.14);
+  --xyz-muted: #a7b0be;
+  --xyz-text: #ffffff;
+  --xyz-input: #101216;
+  --xyz-accent: #22c55e;
+}
+
+.app[data-theme='light'] {
+  --xyz-card: #ffffff;
+  --xyz-border: #e3e7ee;
+  --xyz-muted: #5d6675;
+  --xyz-text: #111827;
+  --xyz-input: #ffffff;
+  --xyz-accent: #16a34a;
+}
+
+.pageHero {
+  background: var(--xyz-card);
+  border: 1px solid var(--xyz-border);
+  border-radius: 24px;
+  padding: 28px;
+  margin-bottom: 24px;
+  color: var(--xyz-text);
+}
+
+.pageHero h1 {
+  margin: 8px 0 12px;
+}
+
+.pageHero p {
+  color: var(--xyz-muted);
+  line-height: 1.65;
+  max-width: 760px;
+}
+
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  align-items: center;
+}
+
+.buttonLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.infoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.infoCard {
+  background: var(--xyz-card);
+  border: 1px solid var(--xyz-border);
+  border-radius: 20px;
+  padding: 22px;
+  color: var(--xyz-text);
+}
+
+.infoCard p {
+  color: var(--xyz-muted);
+  line-height: 1.65;
+}
+
+.newsSection {
+  margin-top: 42px;
+}
+
+.newsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.newsCard {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  color: var(--xyz-text);
+  background: var(--xyz-card);
+  border: 1px solid var(--xyz-border);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.newsCard:hover {
+  transform: translateY(-3px);
+  border-color: var(--xyz-accent);
+}
+
+.newsImageWrap,
+.articleImageWrap {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(135deg, #052e16, #111827 55%, #14532d);
+}
+
+.newsImageWrap {
+  height: 190px;
+}
+
+.articleImageWrap {
+  height: 320px;
+  border-radius: 24px;
+  margin-bottom: 22px;
+  border: 1px solid var(--xyz-border);
+}
+
+.newsImageWrap img,
+.articleImageWrap img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.newsIconImage img {
+  object-fit: contain;
+  padding: 28px;
+  box-sizing: border-box;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.35));
+}
+
+.newsImageFallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: 56px;
+  font-weight: 900;
+}
+
+.newsPill {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  background: var(--xyz-accent);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.staticPill {
+  position: static;
+  flex: 0 0 auto;
+}
+
+.newsCardContent {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+}
+
+.newsCardContent b {
+  font-size: 19px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.newsDate {
+  color: var(--xyz-muted);
+  font-weight: 700;
+}
+
+.newsExcerpt {
+  color: var(--xyz-muted);
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.newsMeta {
+  color: var(--xyz-muted);
+  font-weight: 700;
+}
+
+.liveList {
+  margin-top: 20px;
+  background: var(--xyz-card);
+  border: 1px solid var(--xyz-border);
+  border-radius: 20px;
+  padding: 18px;
+  color: var(--xyz-text);
+}
+
+.liveListHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.liveRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--xyz-border);
+  color: var(--xyz-text);
+  text-decoration: none;
+}
+
+.liveRow span:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.liveRow small,
+.formNote {
+  color: var(--xyz-muted);
+}
+
+.articlePage {
+  color: var(--xyz-text);
+}
+
+.articlePage h1 {
+  line-height: 1.15;
+  margin: 10px 0 14px;
+}
+
+.articleLead {
+  color: var(--xyz-muted);
+  font-size: 18px;
+  line-height: 1.65;
+}
+
+.articleBody p {
+  color: var(--xyz-text);
+  line-height: 1.78;
+  margin: 0 0 18px;
+}
+
+.formGrid label {
+  display: grid;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--xyz-text);
+  text-align: left;
+}
+
+.formGrid input,
+.formGrid select,
+.formGrid textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--xyz-input);
+  color: var(--xyz-text);
+  border: 1px solid var(--xyz-border);
+  border-radius: 14px;
+  padding: 14px;
+  font: inherit;
+}
+
+.formGrid textarea {
+  min-height: 130px;
+  resize: vertical;
+}
+
+.formGrid input:focus,
+.formGrid select:focus,
+.formGrid textarea:focus {
+  outline: 2px solid var(--xyz-accent);
+  outline-offset: 2px;
+}
+
+.siteFooter {
+  color: var(--xyz-text);
+  text-align: left;
+}
+
+.footerGrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 28px;
+  padding: 34px 0 24px;
+  border-top: 1px solid var(--xyz-border);
+}
+
+.footerCol h2,
+.footerCol h3 {
+  margin: 0 0 14px;
+  color: var(--xyz-text);
+}
+
+.footerCol p {
+  color: var(--xyz-muted);
+  line-height: 1.65;
+  max-width: 420px;
+}
+
+.footerCol a {
+  display: block;
+  padding: 6px 0;
+  color: var(--xyz-accent);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.footerLink {
+  display: block;
+  width: fit-content;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  color: var(--xyz-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.footerLink:hover,
+.footerCol a:hover {
+  color: var(--xyz-accent);
+}
+
+.footerBottom {
+  border-top: 1px solid var(--xyz-border);
+  padding: 18px 0 8px;
+  color: var(--xyz-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .pageHero {
+    padding: 22px;
+  }
+
+  .newsGrid,
+  .footerGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .articleImageWrap {
+    height: 220px;
+  }
+
+  .liveRow {
+    align-items: flex-start;
+  }
+}
