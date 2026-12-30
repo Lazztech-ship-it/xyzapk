@@ -16,7 +16,11 @@ function mapApp(row) {
     tagline: row.tagline, about: row.about, features: row.features || [],
     sizeMB: Number(row.size_mb), downloads: row.downloads_label, icon: row.icon_url,
     downloadUrl: row.download_url, version: row.version, versionCode: row.version_code,
-    whatsNew: row.whats_new, premium: row.premium, appType: row.app_type || 'apk'
+    whatsNew: row.whats_new, premium: row.premium, appType: row.app_type || 'apk',
+    dataShared: row.data_shared || '',
+    dataCollected: row.data_collected || '',
+    dataEncrypted: row.data_encrypted,
+    dataDeletion: row.data_deletion || ''
   }
 }
 
@@ -33,11 +37,28 @@ function mapNews(row) {
   }
 }
 
+function mapComment(row) {
+  return {
+    id: row.id,
+    appId: row.app_id,
+    authorName: row.author_name,
+    body: row.body,
+    createdAt: row.created_at
+  }
+}
+
 function formatDate(value) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function formatDateTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
 function readMinutes(text) {
@@ -48,6 +69,124 @@ function readMinutes(text) {
 function isIconImage(url) {
   if (!url) return false
   return url.includes('app-icons') || (url.includes('/icons/') && !url.includes('hero'))
+}
+
+function isBundleFile(app) {
+  const url = String(app?.downloadUrl || '').toLowerCase()
+  return url.includes('.xapk') || url.includes('.apks')
+}
+
+function getDeviceKey() {
+  try {
+    let key = localStorage.getItem('xyzapk-device-key')
+    if (!key) {
+      key = window.crypto?.randomUUID ? window.crypto.randomUUID() : 'device-' + Date.now() + '-' + Math.random().toString(16).slice(2)
+      localStorage.setItem('xyzapk-device-key', key)
+    }
+    return key
+  } catch {
+    return 'device-' + Date.now() + '-' + Math.random().toString(16).slice(2)
+  }
+}
+
+function getFaqItems(app, storeName) {
+  if (app.appType === 'web') {
+    return [
+      {
+        q: 'How do I install ' + app.name + ' from Chrome?',
+        a: 'Tap Install from Chrome on this page. The install guide will open first. Tap Continue and ' + app.name + ' will open in Chrome.\n\nTap the Chrome menu, the three dots at the top right. Choose Install app if you see it. If you do not see Install app, choose Add to Home screen. Confirm, then open the new icon from your home screen or app drawer.'
+      },
+      {
+        q: 'What if I do not see Install app in the Chrome menu?',
+        a: 'Use Add to Home screen instead. It still creates an icon that opens the web app.\n\nIf neither option appears, refresh the app page in Chrome, make sure you are not in Incognito mode, and check that Chrome is updated. Some web apps only show Install app after the page has fully loaded.'
+      },
+      {
+        q: 'The open or install link is broken. What should I do?',
+        a: 'Check your internet connection and try again. If the page still does not open, tap Request help on this page or use Report in the footer.\n\nInclude the app name, version v' + app.version + ', your phone model, and what error you saw. That helps the owner fix the correct link faster.'
+      },
+      {
+        q: 'Why is ' + app.name + ' not opening or working properly?',
+        a: 'First check your internet connection, then close the web app and open it again from the home screen icon.\n\nIf it still fails, open it from ' + storeName + ' again to confirm you have the latest link. Clearing Chrome site data can fix loading problems, but it may remove local settings or saved data inside the web app, so use it only if you understand that risk.'
+      },
+      {
+        q: 'How do I update ' + app.name + ' without losing data?',
+        a: 'Web apps usually load the newest version when you open them with internet. Do not clear site data unless you are trying to fix a problem.\n\nCome back to ' + storeName + ' and check My Library and the bell. If a newer version is listed, open the app from the latest ' + storeName + ' page.'
+      },
+      {
+        q: 'Do I need a ' + storeName + ' account?',
+        a: 'No. ' + storeName + ' does not require sign in to search, install, rate, comment, request an update, or contact the owner.\n\nThe app itself may have its own account system. That is separate from ' + storeName + '.'
+      }
+    ]
+  }
+
+  return [
+    {
+      q: 'What is an APK? How do I install ' + app.name + '?',
+      a: 'An APK is the 【entity-Android¦canonical_name=Android】 installation file for an app. Tap Install on this page and the install guide will open first.\n\nTap Continue to download, wait for the download to finish, then tap the downloaded APK file. 【entity-Android¦canonical_name=Android】 Package Installer will ask you to confirm Install or Update. Review the app name and version, then confirm only if they match this listing.'
+    },
+    {
+      q: 'What is XAPK or APKS? Can Package Installer open it?',
+      a: 'XAPK and APKS are bundle formats. They can contain the main APK plus split APK files or extra OBB data.\n\nAndroid Package Installer alone usually cannot install a bundle correctly. Do not rename a .xapk or .apks file to .apk. If this listing downloads a bundle, follow the install guide on this page. If the guide and the file do not match, stop and report it so the owner can fix the listing.'
+    },
+    {
+      q: 'What is APK Installer or Package Installer?',
+      a: 'Package Installer is the built in 【entity-Android¦canonical_name=Android】 screen that confirms app installation and updates. It shows the app name and asks for your permission before installing.\n\nAn APK installer app is a separate tool that can help install APK or bundle files. Only use one from a source you trust, and read every warning before continuing.'
+    },
+    {
+      q: 'The download link is broken. What should I do?',
+      a: 'Check your internet connection and free storage, then try the download again. If it still fails, tap Request help on this page or use Report in the footer.\n\nInclude the app name, version v' + app.version + ', file size ' + app.sizeMB + ' MB, your phone model, and the exact error message.'
+    },
+    {
+      q: 'How do I fix the App not installed error?',
+      a: 'Common causes are a corrupted download, not enough storage, an 【entity-Android¦canonical_name=Android】 version or phone architecture that the app does not support, trying to install an older version over a newer version, or an existing app signed with a different signature.\n\nFree up storage and download the file again first. Check that your Android version is supported. If the error is a signature conflict, uninstalling the old app may allow installation, but it can delete app data, so back up important data first and only do it if you understand the risk.'
+    },
+    {
+      q: 'Why are premium features not working properly?',
+      a: 'Confirm you installed version v' + app.version + ' from this page, restart the app, and check your internet connection if the feature needs online access.\n\nClearing cache can help with loading problems. Clearing app storage is stronger and may remove settings or local data. If the app itself requires an account or subscription check, complete that inside the app. If premium still fails, report it with a screenshot link and your phone model.'
+    },
+    {
+      q: 'How do I update ' + app.name + ' without losing data?',
+      a: 'Install the update over the existing app. Do not uninstall first unless the owner or developer specifically tells you to.\n\nThe update must use the same package name and signature as the installed app. Back up important data inside the app before updating when possible. After updating, open the app and confirm your data is still there.'
+    },
+    {
+      q: 'Do I need a ' + storeName + ' account?',
+      a: 'No. ' + storeName + ' does not require sign in to search, install, rate, comment, request an update, or contact the owner.\n\nThe app itself may have its own account system. That is separate from ' + storeName + '.'
+    }
+  ]
+}
+
+function getInstallSteps(app) {
+  if (app.appType === 'web') {
+    return [
+      { title: 'Continue to the app', text: 'Tap Continue below. ' + app.name + ' will open in Chrome in a new tab.' },
+      { title: 'Open the Chrome menu', text: 'Tap the three dots at the top right of Chrome.' },
+      { title: 'Install or add to home screen', text: 'Choose Install app if you see it. If not, choose Add to Home screen.' },
+      { title: 'Confirm', text: 'Check the name and icon, then tap Install or Add.' },
+      { title: 'Open from your phone', text: 'Find the new icon on your home screen or in your app drawer and open it.' },
+      { title: 'Check updates later', text: 'Come back to xyzapk My Library and the bell to see if a newer version is waiting.' }
+    ]
+  }
+
+  if (isBundleFile(app)) {
+    return [
+      { title: 'Continue to download', text: 'Tap Continue below and wait for the bundle file to finish downloading.' },
+      { title: 'Do not rename the file', text: 'This is an XAPK or APKS bundle, not a normal APK. Renaming it will break installation.' },
+      { title: 'Use a trusted bundle installer', text: 'Open the downloaded bundle with a trusted XAPK or APKS installer so the main APK, split files, and OBB data install together.' },
+      { title: 'Review warnings', text: 'Read Android and Play Protect warnings carefully. Continue only if the app name, version, and source match this listing.' },
+      { title: 'Open and set up', text: 'Open ' + app.name + ' and grant only the permissions it truly needs.' },
+      { title: 'Check updates later', text: 'Come back to xyzapk My Library and the bell before updating, and install updates over the existing app to protect your data.' }
+    ]
+  }
+
+  return [
+    { title: 'Continue to download', text: 'Tap Continue below. The APK is ' + app.sizeMB + ' MB, so wait until the download fully finishes.' },
+    { title: 'Tap the downloaded APK', text: 'Tap the download notification. If you miss it, open Downloads and tap the ' + app.name + ' APK file.' },
+    { title: 'Allow install if Android asks', text: 'If Android asks to allow installs from your browser or file manager, allow it only if you trust this download. You can turn it off again after installing.' },
+    { title: 'Confirm in Package Installer', text: 'Check the app name and version v' + app.version + ', then tap Install or Update.' },
+    { title: 'Read safety warnings', text: 'If Play Protect or Android shows a warning, read it carefully. Stop and report it if anything does not match this listing.' },
+    { title: 'Open and set up', text: 'Open ' + app.name + ' and grant only the permissions it truly needs.' },
+    { title: 'Check updates later', text: 'Come back to xyzapk My Library and the bell. Install updates over the existing app to protect your data.' }
+  ]
 }
 
 export default function App() {
@@ -66,6 +205,23 @@ export default function App() {
   const [sort, setSort] = useState('featured')
   const [selectedId, setSelectedId] = useState(null)
   const [selectedArticle, setSelectedArticle] = useState(null)
+  const [installAppId, setInstallAppId] = useState(null)
+  const [installReturnView, setInstallReturnView] = useState('discover')
+  const [installStarted, setInstallStarted] = useState(false)
+  const [openFaq, setOpenFaq] = useState(0)
+  const [comments, setComments] = useState([])
+  const [commentsLoading, setCommentsLoading] = useState(false)
+  const [commentsError, setCommentsError] = useState('')
+  const [commentForm, setCommentForm] = useState(() => {
+    try { return { name: localStorage.getItem('xyzapk-comment-name') || '', body: '' } } catch { return { name: '', body: '' } }
+  })
+  const [sendingComment, setSendingComment] = useState(false)
+  const [ratingSummary, setRatingSummary] = useState({ average: 0, count: 0 })
+  const [ratingLoading, setRatingLoading] = useState(false)
+  const [submittingRating, setSubmittingRating] = useState(false)
+  const [myRatings, setMyRatings] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('xyzapk-my-ratings')) || {} } catch { return {} }
+  })
   const [themeMode, setThemeMode] = useState(() => {
     try { return localStorage.getItem('xyzapk-theme') || 'system' } catch { return 'system' }
   })
@@ -82,6 +238,7 @@ export default function App() {
   const [reportForm, setReportForm] = useState({ appOrPage: '', reason: '', details: '', referenceLink: '', contact: '' })
 
   useEffect(() => { localStorage.setItem('xyzapk-library', JSON.stringify(library)) }, [library])
+  useEffect(() => { try { localStorage.setItem('xyzapk-my-ratings', JSON.stringify(myRatings)) } catch {} }, [myRatings])
 
   useEffect(() => {
     if (!toast) return
@@ -158,8 +315,65 @@ export default function App() {
     return () => { cancelled = true }
   }, [])
 
+  useEffect(() => {
+    setOpenFaq(0)
+    setComments([])
+    setCommentsError('')
+    setRatingSummary({ average: 0, count: 0 })
+    if (!selectedId || !supabase) return
+
+    let cancelled = false
+    async function loadAppSocial() {
+      setCommentsLoading(true)
+      setRatingLoading(true)
+      const [commentsRes, ratingRes] = await Promise.all([
+        supabase
+          .from('app_comments')
+          .select('id, app_id, author_name, body, created_at')
+          .eq('app_id', String(selectedId))
+          .order('created_at', { ascending: false })
+          .limit(100),
+        supabase.rpc('get_app_rating', { target_app_id: String(selectedId) })
+      ])
+      if (cancelled) return
+      if (commentsRes.error) {
+        setCommentsError(commentsRes.error.message)
+      } else {
+        setComments(commentsRes.data.map(mapComment))
+      }
+      if (!ratingRes.error && ratingRes.data && ratingRes.data[0]) {
+        setRatingSummary({
+          average: Number(ratingRes.data[0].average_rating || 0),
+          count: Number(ratingRes.data[0].rating_count || 0)
+        })
+      }
+      setCommentsLoading(false)
+      setRatingLoading(false)
+    }
+    loadAppSocial()
+    return () => { cancelled = true }
+  }, [selectedId])
+
+  useEffect(() => {
+    if (!selectedId || !supabase) return
+    const channel = supabase
+      .channel('xyzapk-comments-' + String(selectedId))
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'app_comments', filter: 'app_id=eq.' + String(selectedId) },
+        payload => {
+          if (String(payload.new.app_id) !== String(selectedId)) return
+          const nextComment = mapComment(payload.new)
+          setComments(current => current.some(item => item.id === nextComment.id) ? current : [nextComment, ...current])
+        }
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [selectedId])
+
   const categories = ['All', ...new Set(apps.map(a => a.category))]
   const selected = apps.find(a => a.id === selectedId)
+  const installApp = apps.find(a => a.id === installAppId)
   const updates = apps.filter(a => library[a.id] && a.versionCode > library[a.id])
   const featuredApps = apps.slice(0, 6)
   const gameApps = apps.filter(a => a.category === 'Games')
@@ -192,6 +406,17 @@ export default function App() {
     const installedCode = library[app.id]
     if (!installedCode) return 'Install'
     return app.versionCode > installedCode ? 'Update' : 'Download again'
+  }
+
+  function openInstallGuide(app) {
+    setInstallReturnView(view === 'install' ? 'discover' : view)
+    setInstallAppId(app.id)
+    setSelectedId(app.id)
+    setSelectedArticle(null)
+    setInstallStarted(false)
+    setView('install')
+    setShowBell(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function submitUpdateRequest(e) {
@@ -287,6 +512,62 @@ export default function App() {
     )
   }
 
+  async function submitRating(chosenRating) {
+    if (!selected) return
+    if (!supabase) { setToast('Connect Supabase first so ratings can be saved for everyone.'); return }
+    setSubmittingRating(true)
+    try {
+      const { data, error } = await supabase.rpc('submit_app_rating', {
+        target_app_id: String(selected.id),
+        chosen_rating: chosenRating,
+        device_key: getDeviceKey()
+      })
+      if (error) throw error
+      if (data && data[0]) {
+        setRatingSummary({
+          average: Number(data[0].average_rating || 0),
+          count: Number(data[0].rating_count || 0)
+        })
+      }
+      setMyRatings(current => ({ ...current, [selected.id]: chosenRating }))
+      setToast('Thanks. You rated ' + selected.name + ' ' + chosenRating + ' star' + (chosenRating > 1 ? 's' : '') + '.')
+    } catch (error) {
+      setToast(error.message || 'Could not save your rating. Try again.')
+    } finally {
+      setSubmittingRating(false)
+    }
+  }
+
+  async function submitComment(e) {
+    e.preventDefault()
+    if (!selected) return
+    const authorName = commentForm.name.trim()
+    const body = commentForm.body.trim()
+    if (authorName.length < 2 || body.length < 2) {
+      setToast('Please add your name and a comment.')
+      return
+    }
+    if (!supabase) { setToast('Connect Supabase first so comments can be saved for everyone.'); return }
+    setSendingComment(true)
+    try {
+      const { data, error } = await supabase
+        .from('app_comments')
+        .insert({ app_id: String(selected.id), author_name: authorName, body })
+        .select('id, app_id, author_name, body, created_at')
+        .single()
+      if (error) throw error
+      const nextComment = mapComment(data)
+      setComments(current => current.some(item => item.id === nextComment.id) ? current : [nextComment, ...current])
+      try { localStorage.setItem('xyzapk-comment-name', authorName) } catch {}
+      setCommentForm({ name: authorName, body: '' })
+      setToast('Comment posted.')
+    } catch (error) {
+      setToast(error.message || 'Could not post your comment. Try again.')
+    } finally {
+      setSendingComment(false)
+    }
+  }
+
   function scrollToId(id) {
     setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
   }
@@ -295,6 +576,7 @@ export default function App() {
     setView(nextView)
     setSelectedId(null)
     setSelectedArticle(null)
+    setInstallAppId(null)
     setShowBell(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -303,6 +585,7 @@ export default function App() {
     setView('discover')
     setSelectedId(null)
     setSelectedArticle(null)
+    setInstallAppId(null)
     setCategory('All')
     setQuery('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -312,6 +595,7 @@ export default function App() {
     setView('discover')
     setSelectedId(null)
     setSelectedArticle(null)
+    setInstallAppId(null)
     setCategory('All')
     setQuery('')
     scrollToId('latest-apps')
@@ -321,6 +605,7 @@ export default function App() {
     setView('discover')
     setSelectedId(null)
     setSelectedArticle(null)
+    setInstallAppId(null)
     setCategory('Games')
     setQuery('')
     scrollToId('latest-apps')
@@ -330,6 +615,7 @@ export default function App() {
     setView('discover')
     setSelectedId(null)
     setSelectedArticle(null)
+    setInstallAppId(null)
     setCategory('All')
     scrollToId('browse')
   }
@@ -338,12 +624,62 @@ export default function App() {
     const nextPost = { ...post, views: (post.views || 0) + 1 }
     setSelectedArticle(nextPost)
     setSelectedId(null)
+    setInstallAppId(null)
     setView('news')
     setNewsPosts(current => current.map(item => item.id === post.id ? nextPost : item))
     window.scrollTo({ top: 0, behavior: 'smooth' })
     if (supabase) {
       supabase.rpc('increment_news_views', { post_id: post.id }).then(() => {})
     }
+  }
+
+  function requestHelpForApp(app) {
+    setContactForm(current => ({
+      ...current,
+      subject: 'Help with ' + app.name,
+      message: 'Hello, I need help with ' + app.name + ' v' + app.version + '. '
+    }))
+    goPage('contact')
+  }
+
+  function requestDataDeletion(app) {
+    setContactForm(current => ({
+      ...current,
+      subject: 'Data deletion request for ' + app.name,
+      message: 'Hello, I want to request deletion of my data for ' + app.name + '. '
+    }))
+    goPage('contact')
+  }
+
+  function reportAppProblem(app, reason, details) {
+    setReportForm(current => ({
+      ...current,
+      appOrPage: app.name + ' v' + app.version,
+      reason,
+      details
+    }))
+    goPage('report')
+  }
+
+  function reportComment(comment) {
+    if (!selected) return
+    setReportForm(current => ({
+      ...current,
+      appOrPage: selected.name + ' comment #' + comment.id,
+      reason: 'Other',
+      details: 'Please review this comment by ' + comment.authorName + ': "' + comment.body + '"'
+    }))
+    goPage('report')
+  }
+
+  function renderStars(value) {
+    return (
+      <span className="starsDisplay" aria-label={value + ' out of 5 stars'}>
+        {[1, 2, 3, 4, 5].map(star => (
+          <span key={star} className={star <= Math.round(value) ? 'starFilled' : 'starEmpty'}>★</span>
+        ))}
+      </span>
+    )
   }
 
   function renderOwnerNewsCard(post) {
@@ -387,7 +723,7 @@ export default function App() {
         <div className="search">
           <input
             value={query}
-            onChange={e => { setQuery(e.target.value); setView('discover'); setSelectedId(null); setSelectedArticle(null) }}
+            onChange={e => { setQuery(e.target.value); setView('discover'); setSelectedId(null); setSelectedArticle(null); setInstallAppId(null) }}
             placeholder="Search apps and games"
           />
         </div>
@@ -415,7 +751,7 @@ export default function App() {
             {updates.length === 0 ? (
               <p>No updates waiting. When an app in your library gets a newer version, it appears here.</p>
             ) : updates.map(a => (
-              <button key={a.id} onClick={() => { setSelectedId(a.id); setSelectedArticle(null); setShowBell(false) }}>
+              <button key={a.id} onClick={() => { setSelectedId(a.id); setSelectedArticle(null); setInstallAppId(null); setShowBell(false) }}>
                 <b>{a.name} update available</b>
                 <span>Version {a.version} is ready. {a.whatsNew}</span>
               </button>
@@ -428,7 +764,70 @@ export default function App() {
       {!supabase && <div className="wrapBanner">Local preview mode: connect Supabase in .env.local to show the owner-uploaded apps to everyone.</div>}
       {loading && <div className="wrapBanner">Loading apps...</div>}
 
-      {selected ? (
+      {view === 'install' && installApp ? (
+        <main>
+          <button className="ghost" onClick={() => { setView(installReturnView); setSelectedId(installApp.id); setInstallAppId(null) }}>← Back to app</button>
+          <section className="installGuideHero">
+            <img src={installApp.icon} alt="" />
+            <div>
+              <p className="premium">{installApp.appType === 'web' ? 'WEB APP INSTALL GUIDE' : isBundleFile(installApp) ? 'BUNDLE INSTALL GUIDE' : 'APK INSTALL GUIDE'}</p>
+              <h1>Install {installApp.name}</h1>
+              <p className="muted">{installApp.developer} · {installApp.category} · v{installApp.version}</p>
+              <div className="stats">
+                <span>{installApp.downloads} downloads</span>
+                {installApp.appType === 'web' ? <span>Web app</span> : <span>{installApp.sizeMB} MB</span>}
+                {installApp.premium && <span className="premium">PREMIUM · ALL FEATURES</span>}
+              </div>
+              <p>{installApp.tagline}</p>
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2>Follow this path</h2>
+            <p className="muted">Keep this page open while you install. The Continue button opens the real download or web app in a new tab.</p>
+            <ol className="installSteps">
+              {getInstallSteps(installApp).map((step, index) => (
+                <li key={step.title}>
+                  <span className="stepNumber">{index + 1}</span>
+                  <div>
+                    <b>{step.title}</b>
+                    <p>{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {!installApp.downloadUrl && (
+              <p className="formNote">The owner has not added an install link for {installApp.name} yet. Use Request help or Report so the owner can fix it.</p>
+            )}
+
+            <div className="buttonRow">
+              <button
+                className="primary big"
+                disabled={!installApp.downloadUrl}
+                onClick={() => { install(installApp); setInstallStarted(true) }}
+              >
+                {installApp.appType === 'web'
+                  ? installStarted ? 'Open app again' : 'Continue to open app'
+                  : installStarted ? 'Download again' : 'Continue to download'}
+              </button>
+              <button className="ghost" onClick={() => requestHelpForApp(installApp)}>Request help</button>
+              <button
+                className="ghost"
+                onClick={() => reportAppProblem(installApp, 'Broken download or install link', 'The install link for ' + installApp.name + ' v' + installApp.version + ' is not working. ')}
+              >
+                Report broken link
+              </button>
+            </div>
+            {installStarted && <p className="formNote">Started. If the new tab did not open, check your browser popup blocker, then tap the Continue button again.</p>}
+          </section>
+
+          <section className="panel">
+            <h2>Before you confirm</h2>
+            <p className="muted">Check that the app name, version, and file size match this listing. Grant only permissions the app truly needs. If a warning or screen does not match these steps, stop and report it.</p>
+          </section>
+        </main>
+      ) : selected ? (
         <main>
           <button className="ghost" onClick={() => setSelectedId(null)}>← Back</button>
           <section className="detailHero">
@@ -441,13 +840,14 @@ export default function App() {
                 <span>{selected.downloads} downloads</span>
                 {selected.appType === 'web' ? <span>Web app</span> : <span>{selected.sizeMB} MB</span>}
                 <span>v{selected.version}</span>
+                <span>{ratingSummary.count > 0 ? '★ ' + ratingSummary.average.toFixed(1) + ' (' + ratingSummary.count + ' rating' + (ratingSummary.count > 1 ? 's' : '') + ')' : '★ No ratings yet'}</span>
                 {selected.premium && <span className="premium">PREMIUM · ALL FEATURES</span>}
               </div>
-              <button className="primary big" onClick={() => install(selected)}>{installLabel(selected)}</button>
+              <button className="primary big" onClick={() => openInstallGuide(selected)}>{installLabel(selected)}</button>
               <p className="muted small">
                 {selected.appType === 'web'
-                  ? 'This app opens in Chrome. Tap the Chrome menu, then Install app or Add to Home screen.'
-                  : 'After download, tap the APK file and confirm in Android Package Installer.'}
+                  ? 'Tap to see the install steps first, then continue to Chrome.'
+                  : 'Tap to see the APK install steps first, then continue to download.'}
               </p>
             </div>
           </section>
@@ -458,6 +858,138 @@ export default function App() {
             <ul>{selected.features.map(f => <li key={f}>{f}</li>)}</ul>
             <h3>What's new in v{selected.version}</h3>
             <p>{selected.whatsNew || 'Bug fixes and improvements.'}</p>
+          </section>
+
+          <section className="panel">
+            <div className="sectionHead">
+              <div>
+                <h2>❓ Help & FAQ</h2>
+                <p>Correct answers for this {selected.appType === 'web' ? 'web app' : 'APK app'}.</p>
+              </div>
+              <button className="moreBtn" onClick={() => requestHelpForApp(selected)}>Request help</button>
+            </div>
+            <div className="faqList">
+              {getFaqItems(selected, storeName).map((item, index) => (
+                <div key={item.q} className={'faqItem' + (openFaq === index ? ' open' : '')}>
+                  <button className="faqQuestion" aria-expanded={openFaq === index} onClick={() => setOpenFaq(openFaq === index ? -1 : index)}>
+                    <span>{item.q}</span>
+                    <span className="faqChevron">⌄</span>
+                  </button>
+                  {openFaq === index && (
+                    <div className="faqAnswer">
+                      {item.a.split('\n\n').map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{paragraph}</p>)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2>Data safety</h2>
+            <p className="muted">Safety starts with understanding how developers collect and share your data.</p>
+            <div className="dataSafetyList">
+              <div className="dataSafetyRow">
+                <span className="dataSafetyIcon">↗</span>
+                <p>{selected.dataShared || 'Data sharing not declared yet. Ask the owner or check the developer privacy policy before installing.'}</p>
+              </div>
+              <div className="dataSafetyRow">
+                <span className="dataSafetyIcon">▣</span>
+                <p>{selected.dataCollected || 'Data collection not declared yet. Ask the owner or check the developer privacy policy before installing.'}</p>
+              </div>
+              <div className="dataSafetyRow">
+                <span className="dataSafetyIcon">🔒</span>
+                <p>
+                  {selected.dataEncrypted === true
+                    ? 'Data is encrypted in transit'
+                    : selected.dataEncrypted === false
+                      ? 'Data is not encrypted in transit'
+                      : 'Encryption in transit not declared yet'}
+                </p>
+              </div>
+              <div className="dataSafetyRow">
+                <span className="dataSafetyIcon">🗑</span>
+                <div>
+                  <p>{selected.dataDeletion || 'You can request that data be deleted by contacting the owner or developer.'}</p>
+                  <button className="ghost" onClick={() => requestDataDeletion(selected)}>Request data deletion</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2>Rating</h2>
+            {ratingLoading ? (
+              <p className="muted">Loading rating...</p>
+            ) : ratingSummary.count > 0 ? (
+              <div className="ratingSummary">
+                <b>{ratingSummary.average.toFixed(1)}</b>
+                <div>
+                  {renderStars(ratingSummary.average)}
+                  <p className="muted">{ratingSummary.count} rating{ratingSummary.count > 1 ? 's' : ''} from {storeName} users</p>
+                </div>
+              </div>
+            ) : (
+              <p className="muted">No ratings yet. Be the first to rate {selected.name}.</p>
+            )}
+            <p className="muted">{myRatings[selected.id] ? 'Your rating: ' + myRatings[selected.id] + ' star' + (myRatings[selected.id] > 1 ? 's' : '') + '. Tap another star to change it.' : 'Tap a star to rate this app.'}</p>
+            <div className="starButtons">
+              {[1, 2, 3, 4, 5].map(star => (
+                <button
+                  key={star}
+                  className={'starBtn' + (star <= (myRatings[selected.id] || 0) ? ' active' : '')}
+                  disabled={submittingRating}
+                  onClick={() => submitRating(star)}
+                  aria-label={'Rate ' + star + ' stars'}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="sectionHead">
+              <div>
+                <h2>Comments</h2>
+                <p>{comments.length} shown. Old comments are stored and new comments appear in real time.</p>
+              </div>
+            </div>
+
+            <form onSubmit={submitComment} className="formGrid commentForm">
+              <label>Your name<input required minLength="2" maxLength="40" placeholder="Your name" value={commentForm.name} onChange={e => setCommentForm({ ...commentForm, name: e.target.value })} /></label>
+              <label>Your comment<textarea required minLength="2" maxLength="500" placeholder={'What do you think about ' + selected.name + '?'} value={commentForm.body} onChange={e => setCommentForm({ ...commentForm, body: e.target.value })} /></label>
+              <div className="commentFormFoot">
+                <small className="formNote">{commentForm.body.length}/500 characters. Be helpful and respectful.</small>
+                <button className="primary big" disabled={sendingComment}>{sendingComment ? 'Posting...' : 'Post comment'}</button>
+              </div>
+            </form>
+
+            {commentsLoading && <p className="muted">Loading comments...</p>}
+            {commentsError && (
+              <div className="commentEmpty">
+                <p>Comments could not load: {commentsError}</p>
+                <button className="ghost" onClick={() => window.location.reload()}>Refresh page</button>
+              </div>
+            )}
+            {!commentsLoading && !commentsError && comments.length === 0 && (
+              <p className="muted">No comments yet. Start the conversation for {selected.name}.</p>
+            )}
+            <div className="commentList">
+              {comments.map(comment => (
+                <article key={comment.id} className="commentItem">
+                  <span className="commentAvatar">{comment.authorName.trim().charAt(0).toUpperCase() || 'U'}</span>
+                  <div className="commentBody">
+                    <div className="commentHead">
+                      <b>{comment.authorName}</b>
+                      <small>{formatDateTime(comment.createdAt)}</small>
+                    </div>
+                    <p>{comment.body}</p>
+                    <button className="commentReportBtn" onClick={() => reportComment(comment)}>Report comment</button>
+                  </div>
+                </article>
+              ))}
+            </div>
           </section>
 
           <section className="panel">
@@ -507,7 +1039,7 @@ export default function App() {
                 app={a}
                 label={installLabel(a)}
                 onOpen={() => setSelectedId(a.id)}
-                onInstall={() => install(a)}
+                onInstall={() => openInstallGuide(a)}
                 extra={a.appType === 'web' ? 'Web app · v' + a.version : (a.versionCode > library[a.id] ? 'Update available: v' + a.version : 'Up to date: v' + a.version)}
               />
             ))}
@@ -761,7 +1293,7 @@ export default function App() {
                   rank={i + 1}
                   label={installLabel(a)}
                   onOpen={() => setSelectedId(a.id)}
-                  onInstall={() => install(a)}
+                  onInstall={() => openInstallGuide(a)}
                 />
               ))}
             </div>
@@ -783,7 +1315,7 @@ export default function App() {
                     app={a}
                     label={installLabel(a)}
                     onOpen={() => setSelectedId(a.id)}
-                    onInstall={() => install(a)}
+                    onInstall={() => openInstallGuide(a)}
                   />
                 ))}
               </div>
